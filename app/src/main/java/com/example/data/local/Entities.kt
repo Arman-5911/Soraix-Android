@@ -105,6 +105,7 @@ data class WatchProgressEntity(
     val positionMs: Long = 0L,
     val audio: String = "sub",
     val watchedEpisodesCsv: String = "",
+    val episodePositionsCsv: String = "",
     val title: String? = null,
     val coverUrl: String? = null,
     val totalEpisodes: Int? = null,
@@ -112,6 +113,40 @@ data class WatchProgressEntity(
 ) {
     val watchedSet: Set<Int>
         get() = watchedEpisodesCsv.split(',').mapNotNull { it.toIntOrNull() }.toSet()
+
+    val episodePositions: Map<Int, com.example.data.model.EpisodePlaybackPosition>
+        get() = parseEpisodePositions(episodePositionsCsv)
+
+    fun positionForEpisode(episode: Int): com.example.data.model.EpisodePlaybackPosition? =
+        episodePositions[episode]
+            ?: if (lastEpisode == episode && positionMs > 0L) {
+                com.example.data.model.EpisodePlaybackPosition(episode, positionMs, 0L)
+            } else {
+                null
+            }
+
+    companion object {
+        fun parseEpisodePositions(raw: String): Map<Int, com.example.data.model.EpisodePlaybackPosition> {
+            if (raw.isBlank()) return emptyMap()
+            val out = LinkedHashMap<Int, com.example.data.model.EpisodePlaybackPosition>()
+            raw.split('|').forEach { token ->
+                val parts = token.split(':')
+                if (parts.size >= 3) {
+                    val ep = parts[0].toIntOrNull() ?: return@forEach
+                    val pos = parts[1].toLongOrNull()?.coerceAtLeast(0L) ?: 0L
+                    val dur = parts[2].toLongOrNull()?.coerceAtLeast(0L) ?: 0L
+                    out[ep] = com.example.data.model.EpisodePlaybackPosition(ep, pos, dur)
+                }
+            }
+            return out
+        }
+
+        fun encodeEpisodePositions(
+            map: Map<Int, com.example.data.model.EpisodePlaybackPosition>,
+        ): String = map.entries
+            .sortedBy { it.key }
+            .joinToString("|") { (_, v) -> "${v.episode}:${v.positionMs.coerceAtLeast(0L)}:${v.durationMs.coerceAtLeast(0L)}" }
+    }
 }
 
 @Entity(tableName = "read_progress")
@@ -128,6 +163,18 @@ data class ReadProgressEntity(
     val readChapterIds: Set<String>
         get() = readChapterIdsCsv.split('|').filter { it.isNotBlank() }.toSet()
 }
+
+@Entity(tableName = "page_bookmarks")
+data class PageBookmarkEntity(
+    @PrimaryKey val bookmarkKey: String, // "${mediaKey}_${chapterId}_$pageIndex"
+    val mediaKey: String,
+    val chapterId: String,
+    val chapterNumber: String,
+    val chapterTitle: String = "",
+    val pageIndex: Int,
+    val totalPages: Int = 0,
+    val createdAt: Long = System.currentTimeMillis(),
+)
 
 @Entity(tableName = "episode_reminders")
 data class EpisodeReminderEntity(

@@ -59,6 +59,9 @@ interface BrowseHistoryDao {
 
 @Dao
 interface ProgressDao {
+    @Query("SELECT * FROM watch_progress ORDER BY updatedAt DESC")
+    suspend fun getAllWatchProgress(): List<WatchProgressEntity>
+
     @Query("SELECT * FROM watch_progress ORDER BY updatedAt DESC LIMIT 12")
     fun observeRecentWatchProgress(): Flow<List<WatchProgressEntity>>
 
@@ -71,6 +74,9 @@ interface ProgressDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsertWatchProgress(progress: WatchProgressEntity)
 
+    @Query("SELECT * FROM read_progress ORDER BY updatedAt DESC")
+    suspend fun getAllReadProgress(): List<ReadProgressEntity>
+
     @Query("SELECT * FROM read_progress ORDER BY updatedAt DESC LIMIT 12")
     fun observeRecentReadProgress(): Flow<List<ReadProgressEntity>>
 
@@ -82,6 +88,24 @@ interface ProgressDao {
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsertReadProgress(progress: ReadProgressEntity)
+}
+
+@Dao
+interface BookmarkDao {
+    @Query("SELECT * FROM page_bookmarks WHERE mediaKey = :mediaKey ORDER BY createdAt DESC")
+    fun observeByMediaKey(mediaKey: String): Flow<List<PageBookmarkEntity>>
+
+    @Query("SELECT * FROM page_bookmarks ORDER BY createdAt DESC")
+    suspend fun getAll(): List<PageBookmarkEntity>
+
+    @Query("SELECT * FROM page_bookmarks WHERE bookmarkKey = :key LIMIT 1")
+    suspend fun getByKey(key: String): PageBookmarkEntity?
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsert(bookmark: PageBookmarkEntity)
+
+    @Query("DELETE FROM page_bookmarks WHERE bookmarkKey = :key")
+    suspend fun deleteByKey(key: String)
 }
 
 @Dao

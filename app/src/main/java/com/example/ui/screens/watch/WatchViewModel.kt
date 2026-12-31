@@ -9,6 +9,9 @@ import com.example.data.model.MediaDetail
 import com.example.data.model.MediaItem
 import com.example.data.model.StreamPayload
 import com.example.data.model.StreamServer
+import com.example.data.model.SubtitleStyle
+import com.example.data.model.UserPreferences
+import com.example.data.preferences.UserPreferencesStore
 import com.example.data.repository.AnimeStreamResolver
 import com.example.data.repository.LibraryRepository
 import com.example.data.repository.MediaRepository
@@ -17,7 +20,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.firstOrNull
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -71,9 +74,17 @@ class WatchViewModel(
     initialEpisode: Int,
     private val mediaRepository: MediaRepository,
     private val libraryRepository: LibraryRepository,
+    private val preferencesStore: UserPreferencesStore? = null,
 ) : ViewModel() {
     private val _uiState = MutableStateFlow(WatchUiState(currentEpisode = initialEpisode.coerceAtLeast(1)))
     val uiState: StateFlow<WatchUiState> = _uiState.asStateFlow()
+
+    val playerPreferences: StateFlow<UserPreferences> =
+        (preferencesStore?.preferences ?: flowOf(UserPreferences())).stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(5000),
+            initialValue = UserPreferences(),
+        )
 
     // Session cache keyed by "$episode:$audio" so toggling SUB <-> DUB <-> HINDI is instant
     private val streamCache = mutableMapOf<String, StreamPayload>()
@@ -240,6 +251,30 @@ class WatchViewModel(
 
     fun toggleAutoNext() {
         _uiState.update { it.copy(autoNextEnabled = !it.autoNextEnabled) }
+    }
+
+    fun setSubtitleSizeScale(scale: Float) {
+        viewModelScope.launch { preferencesStore?.setSubtitleSizeScale(scale) }
+    }
+
+    fun setSubtitleStyle(style: SubtitleStyle) {
+        viewModelScope.launch { preferencesStore?.setSubtitleStyle(style) }
+    }
+
+    fun setSubtitleBottomOffset(raised: Boolean) {
+        viewModelScope.launch { preferencesStore?.setSubtitleBottomOffset(raised) }
+    }
+
+    fun setAutoSkipIntroOutro(enabled: Boolean) {
+        viewModelScope.launch { preferencesStore?.setAutoSkipIntroOutro(enabled) }
+    }
+
+    fun resetCurrentEpisodePosition() {
+        val ep = _uiState.value.currentEpisode
+        _uiState.update { it.copy(resumePositionMs = 0L) }
+        viewModelScope.launch {
+            libraryRepository.resetEpisodePosition(mediaKey, ep)
+        }
     }
 
     fun switchAudio(audio: String) {
@@ -471,7 +506,7 @@ class WatchViewModel(
         loadEpisodeStream(state.currentEpisode, state.audio)
     }
 
-    fun savePosition(positionMs: Long) {
+    fun savePosition(positionMs: Long, durationMs: Long = 0L) {
         val state = _uiState.value
         val item = state.detail?.item
         viewModelScope.launch {
@@ -484,6 +519,7 @@ class WatchViewModel(
                 title = item?.titleEnglish ?: item?.titleRomaji,
                 coverUrl = item?.coverUrl,
                 totalEpisodes = state.totalEpisodes,
+                durationMs = durationMs,
             )
         }
     }
@@ -507,11 +543,20 @@ class WatchViewModel(
             return
         }
         val saved = initialSavedProgress ?: watchProgress.value
-        val resumeMs = if (saved != null && saved.lastEpisode == episode) saved.positionMs else 0L
+        val savedEpPos = saved?.positionForEpisode(episode)
+        val resumeMs = if (savedEpPos != null &&
+            savedEpPos.positionMs > 10_000L &&
+            (savedEpPos.durationMs <= 0L || savedEpPos.progressFraction < 0.94f)
+        ) {
+            savedEpPos.positionMs
+        } else {
+            0L
+        }
         val cacheKey = "$episode:$audio"
         val cachedPayload = streamCache[cacheKey]
         if (cachedPayload != null) {
             streamJob?.cancel()
+            _uiState.update { it.copy(resumePositionMs = resumeMs) }
             applyResolvedPayload(cachedPayload, episode, audio, resumeMs, item.titleEnglish ?: item.titleRomaji, item.coverUrl)
             return
         }
@@ -678,9 +723,10 @@ class WatchViewModel(
         private val initialEpisode: Int,
         private val mediaRepository: MediaRepository,
         private val libraryRepository: LibraryRepository,
+        private val preferencesStore: UserPreferencesStore? = null,
     ) : ViewModelProvider.Factory {
         @Suppress("UNCHECKED_CAST")
         override fun <T : ViewModel> create(modelClass: Class<T>): T =
-            WatchViewModel(mediaKey, initialEpisode, mediaRepository, libraryRepository) as T
+            WatchViewModel(mediaKey, initialEpisode, mediaRepository, libraryRepository, preferencesStore) as T
     }
 }

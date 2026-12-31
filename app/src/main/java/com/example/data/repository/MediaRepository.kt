@@ -511,6 +511,16 @@ class MediaRepository(
         }
     }
 
+    suspend fun getOrFetchChapterPages(
+        chapterId: String,
+        language: String = "en",
+        source: String = "auto",
+    ): Result<ChapterPagesResult> {
+        val cacheKey = "$chapterId|$language|$source"
+        pagesMemoryCache.getIfFresh(cacheKey)?.let { return Result.success(it) }
+        return loadChapterPages(chapterId = chapterId, language = language, source = source)
+    }
+
     suspend fun loadDaySchedule(
         dayKey: String,
         startEpochSeconds: Long,

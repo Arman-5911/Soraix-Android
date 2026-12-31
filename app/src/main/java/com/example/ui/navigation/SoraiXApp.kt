@@ -435,6 +435,7 @@ fun SoraiXApp(
                                         initialEpisode = ep,
                                         mediaRepository = appContainer.mediaRepository,
                                         libraryRepository = appContainer.libraryRepository,
+                                        preferencesStore = appContainer.preferencesStore,
                                     ),
                                 )
                                 WatchScreen(
@@ -463,6 +464,7 @@ fun SoraiXApp(
                                         initialChapterId = chapterId,
                                         mediaRepository = appContainer.mediaRepository,
                                         libraryRepository = appContainer.libraryRepository,
+                                        preferencesStore = appContainer.preferencesStore,
                                     ),
                                 )
                                 ReaderScreen(

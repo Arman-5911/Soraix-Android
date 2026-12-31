@@ -73,9 +73,14 @@ class ProfileViewModel(
         viewModelScope.launch { libraryRepository.clearBrowseHistory() }
     }
 
-    suspend fun exportBackupJson(): Result<String> = libraryRepository.exportBackupJson()
+    suspend fun exportBackupJson(): Result<String> =
+        libraryRepository.exportBackupJson(preferencesStore.current())
 
-    suspend fun importBackupJson(rawJson: String): Result<Int> = libraryRepository.importBackupJson(rawJson)
+    suspend fun importBackupJson(rawJson: String): Result<com.example.data.model.BackupImportSummary> =
+        libraryRepository.importBackupJson(
+            rawJson = rawJson,
+            onRestorePreferences = { prefs -> preferencesStore.applyBackupPreferences(prefs) },
+        )
 
     class Factory(
         private val preferencesStore: UserPreferencesStore,

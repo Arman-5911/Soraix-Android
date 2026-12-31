@@ -260,12 +260,105 @@ data class HomeFeedData(
     val updatedAtMillis: Long,
 )
 
+enum class SubtitleStyle(val label: String) {
+    CLASSIC("Classic"),
+    BOXED("Boxed"),
+    AMBER("Warm Amber"),
+    HIGH_CONTRAST("High Contrast"),
+}
+
+enum class ReaderTint(val label: String) {
+    NONE("Original"),
+    SEPIA("Sepia"),
+    AMBER("Warm"),
+    DARK_INK("Cool Dim"),
+}
+
+data class EpisodePlaybackPosition(
+    val episode: Int,
+    val positionMs: Long,
+    val durationMs: Long,
+) {
+    val progressFraction: Float
+        get() = if (durationMs > 0L) {
+            (positionMs.toFloat() / durationMs.toFloat()).coerceIn(0f, 1f)
+        } else {
+            0f
+        }
+}
+
 @JsonClass(generateAdapter = true)
 data class SoraiXBackupPayload(
     val app: String = "SoraiX",
-    val version: Int = 1,
+    val version: Int = 2,
     val exportedAt: Long = System.currentTimeMillis(),
     val library: List<BackupLibraryItem> = emptyList(),
+    val watchProgress: List<BackupWatchProgressItem> = emptyList(),
+    val readProgress: List<BackupReadProgressItem> = emptyList(),
+    val bookmarks: List<BackupBookmarkItem> = emptyList(),
+    val preferences: BackupPreferences? = null,
+)
+
+@JsonClass(generateAdapter = true)
+data class BackupWatchProgressItem(
+    val mediaKey: String,
+    val lastEpisode: Int,
+    val positionMs: Long = 0L,
+    val audio: String = "sub",
+    val watchedEpisodesCsv: String = "",
+    val episodePositionsCsv: String = "",
+    val title: String? = null,
+    val coverUrl: String? = null,
+    val totalEpisodes: Int? = null,
+    val updatedAt: Long = System.currentTimeMillis(),
+)
+
+@JsonClass(generateAdapter = true)
+data class BackupReadProgressItem(
+    val mediaKey: String,
+    val lastChapterId: String,
+    val lastChapterNumber: String,
+    val lastPageIndex: Int = 0,
+    val readChapterIdsCsv: String = "",
+    val title: String? = null,
+    val coverUrl: String? = null,
+    val updatedAt: Long = System.currentTimeMillis(),
+)
+
+@JsonClass(generateAdapter = true)
+data class BackupBookmarkItem(
+    val bookmarkKey: String,
+    val mediaKey: String,
+    val chapterId: String,
+    val chapterNumber: String,
+    val chapterTitle: String = "",
+    val pageIndex: Int = 0,
+    val totalPages: Int = 0,
+    val createdAt: Long = System.currentTimeMillis(),
+)
+
+@JsonClass(generateAdapter = true)
+data class BackupPreferences(
+    val themeMode: String? = null,
+    val titleLanguage: String? = null,
+    val notificationsEnabled: Boolean? = null,
+    val defaultMediaFilter: String? = null,
+    val autoSkipIntroOutro: Boolean? = null,
+    val subtitleSizeScale: Float? = null,
+    val subtitleStyle: String? = null,
+    val subtitleBottomOffset: Boolean? = null,
+    val readerTint: String? = null,
+    val readerDimmer: Float? = null,
+    val autoScrollSpeed: Float? = null,
+    val volumeKeyPaging: Boolean? = null,
+)
+
+data class BackupImportSummary(
+    val libraryCount: Int = 0,
+    val watchProgressCount: Int = 0,
+    val readProgressCount: Int = 0,
+    val bookmarkCount: Int = 0,
+    val restoredPreferences: Boolean = false,
 )
 
 @JsonClass(generateAdapter = true)
@@ -298,6 +391,14 @@ data class UserPreferences(
     val titleLanguage: TitleLanguage = TitleLanguage.ENGLISH,
     val notificationsEnabled: Boolean = false,
     val defaultMediaFilter: MediaTypeFilter = MediaTypeFilter.ALL,
+    val autoSkipIntroOutro: Boolean = true,
+    val subtitleSizeScale: Float = 1.0f,
+    val subtitleStyle: SubtitleStyle = SubtitleStyle.CLASSIC,
+    val subtitleBottomOffset: Boolean = false,
+    val readerTint: ReaderTint = ReaderTint.NONE,
+    val readerDimmer: Float = 0f,
+    val autoScrollSpeed: Float = 1.0f,
+    val volumeKeyPaging: Boolean = true,
 )
 
 data class PagedMediaResult(

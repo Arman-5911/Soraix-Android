@@ -144,7 +144,7 @@ fun ProfileScreen(
                             }
                         }
                     }.onSuccess {
-                        snackbarHostState.showSnackbar("Backup exported")
+                        snackbarHostState.showSnackbar("Backup exported (library, progress, bookmarks & settings)")
                     }.onFailure {
                         snackbarHostState.showSnackbar("Could not export backup")
                     }
@@ -169,8 +169,15 @@ fun ProfileScreen(
                 }
                 rawResult.onSuccess { raw ->
                     viewModel.importBackupJson(raw)
-                        .onSuccess { count ->
-                            snackbarHostState.showSnackbar("Imported $count titles into library")
+                        .onSuccess { summary ->
+                            val parts = buildList {
+                                add("${summary.libraryCount} titles")
+                                if (summary.watchProgressCount > 0) add("${summary.watchProgressCount} watch logs")
+                                if (summary.readProgressCount > 0) add("${summary.readProgressCount} read logs")
+                                if (summary.bookmarkCount > 0) add("${summary.bookmarkCount} bookmarks")
+                                if (summary.restoredPreferences) add("settings")
+                            }
+                            snackbarHostState.showSnackbar("Restored ${parts.joinToString(", ")}")
                         }
                         .onFailure { err ->
                             snackbarHostState.showSnackbar(err.message ?: "Invalid backup file")

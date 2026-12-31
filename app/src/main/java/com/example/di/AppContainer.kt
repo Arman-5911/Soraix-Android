@@ -88,7 +88,8 @@ class AppContainer(context: Context) {
         appContext,
         SoraiXDatabase::class.java,
         "soraix_database",
-    ).fallbackToDestructiveMigration(true)
+    ).addMigrations(SoraiXDatabase.MIGRATION_3_4)
+        .fallbackToDestructiveMigration(true)
         .build()
 
     val preferencesStore: UserPreferencesStore = UserPreferencesStore(appContext)
@@ -108,6 +109,7 @@ class AppContainer(context: Context) {
         searchHistoryDao = database.searchHistoryDao(),
         browseHistoryDao = database.browseHistoryDao(),
         progressDao = database.progressDao(),
+        bookmarkDao = database.bookmarkDao(),
         reminderDao = database.reminderDao(),
         reminderScheduler = episodeReminderScheduler,
         moshi = moshi,

@@ -2,14 +2,18 @@ package com.example.ui.screens.watch
 
 import android.annotation.SuppressLint
 import android.app.PictureInPictureParams
+import android.content.Context
 import android.content.Intent
 import android.content.pm.ActivityInfo
+import android.graphics.Color as AndroidColor
+import android.media.AudioManager
 import android.net.Uri
 import android.os.Build
 import android.os.Message
 import android.util.Rational
 import android.view.View
 import android.view.ViewGroup
+import android.view.WindowManager
 import android.webkit.CookieManager
 import android.webkit.JsPromptResult
 import android.webkit.JsResult
@@ -27,6 +31,9 @@ import androidx.annotation.OptIn
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -54,6 +61,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.NavigateBefore
 import androidx.compose.material.icons.automirrored.rounded.NavigateNext
+import androidx.compose.material.icons.rounded.ClosedCaption
 import androidx.compose.material.icons.rounded.FastForward
 import androidx.compose.material.icons.rounded.Fullscreen
 import androidx.compose.material.icons.rounded.FullscreenExit
@@ -87,6 +95,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -98,11 +107,17 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.positionChange
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
@@ -118,8 +133,11 @@ import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.DefaultHttpDataSource
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
+import androidx.media3.ui.CaptionStyleCompat
 import androidx.media3.ui.PlayerView
+import androidx.media3.ui.SubtitleView
 import com.example.R
+import com.example.data.model.SubtitleStyle
 import com.example.data.model.TitleLanguage
 import com.example.ui.components.LiquidGlassIconOrb
 import com.example.ui.components.LiquidGlassPanel
@@ -130,6 +148,7 @@ import com.example.ui.components.liquidGlassRim
 import com.example.ui.theme.LocalIsInPipMode
 import java.io.ByteArrayInputStream
 import java.io.File
+import kotlin.math.abs
 import kotlinx.coroutines.delay
 
 @Composable
@@ -141,11 +160,13 @@ fun WatchScreen(
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val progress by viewModel.watchProgress.collectAsStateWithLifecycle()
+    val playerPrefs by viewModel.playerPreferences.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val activity = context as? android.app.Activity
     val isInPip = LocalIsInPipMode.current
     var isFullscreen by remember { mutableStateOf(false) }
     var isOrientationLocked by remember { mutableStateOf(false) }
+    var showSubtitleSheet by remember { mutableStateOf(false) }
 
     val enterPipMode: () -> Unit = {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && activity != null) {
@@ -324,9 +345,14 @@ fun WatchScreen(
                         hasNextEpisode = state.hasNextEpisode,
                         nextEpisodeNumber = state.currentEpisode + 1,
                         autoNextEnabled = state.autoNextEnabled,
+                        autoSkipIntroOutro = playerPrefs.autoSkipIntroOutro,
+                        subtitleSizeScale = playerPrefs.subtitleSizeScale,
+                        subtitleStyle = playerPrefs.subtitleStyle,
+                        subtitleBottomOffset = playerPrefs.subtitleBottomOffset,
                         isInPip = isInPip,
                         onPlayNextEpisode = { viewModel.selectEpisode(state.currentEpisode + 1) },
                         onPositionChanged = viewModel::savePosition,
+                        onResetEpisodePosition = viewModel::resetCurrentEpisodePosition,
                         onPlaybackFailure = viewModel::fallbackFromNativeError,
                         modifier = Modifier.fillMaxSize(),
                     )
@@ -413,6 +439,16 @@ fun WatchScreen(
                                     "Lock landscape orientation"
                                 },
                                 tint = if (isOrientationLocked) MaterialTheme.colorScheme.primary else Color.White,
+                                modifier = Modifier.size(19.dp),
+                            )
+                        }
+                    }
+                    if (isFullscreen && state.useNativeSource && state.hasNativeSources) {
+                        IconButton(onClick = { showSubtitleSheet = true }) {
+                            Icon(
+                                imageVector = Icons.Rounded.ClosedCaption,
+                                contentDescription = "Subtitle settings",
+                                tint = Color.White,
                                 modifier = Modifier.size(19.dp),
                             )
                         }
@@ -530,6 +566,15 @@ fun WatchScreen(
                                 )
                             }
                             if (state.useNativeSource && state.stream?.sources?.isNotEmpty() == true) {
+                                item(key = "subtitles") {
+                                    LiquidGlassPill(
+                                        label = "Subtitles",
+                                        selected = false,
+                                        leadingIcon = Icons.Rounded.ClosedCaption,
+                                        onClick = { showSubtitleSheet = true },
+                                        modifier = Modifier.testTag("watch_subtitles_button"),
+                                    )
+                                }
                                 item(key = "speed") {
                                     LiquidGlassPill(
                                         label = "${state.playbackSpeed}x",
@@ -730,9 +775,13 @@ fun WatchScreen(
                             .padding(horizontal = 16.dp, vertical = 4.dp),
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
+                        val episodePositionMap = remember(progress?.episodePositionsCsv) {
+                            progress?.episodePositions.orEmpty()
+                        }
                         rowEps.forEach { ep ->
                             val isCurrent = ep == state.currentEpisode
                             val isWatched = ep in watchedSet
+                            val epFraction = episodePositionMap[ep]?.progressFraction ?: 0f
                             Box(
                                 contentAlignment = Alignment.Center,
                                 modifier = Modifier
@@ -768,6 +817,24 @@ fun WatchScreen(
                                         MaterialTheme.colorScheme.onBackground
                                     },
                                 )
+                                if (epFraction > 0.02f) {
+                                    Box(
+                                        modifier = Modifier
+                                            .align(Alignment.BottomStart)
+                                            .fillMaxWidth()
+                                            .height(3.dp)
+                                            .background(Color.White.copy(alpha = 0.16f)),
+                                    ) {
+                                        Box(
+                                            modifier = Modifier
+                                                .fillMaxWidth(epFraction.coerceIn(0.04f, 1f))
+                                                .height(3.dp)
+                                                .background(
+                                                    if (isCurrent) MaterialTheme.colorScheme.onPrimary else primary,
+                                                ),
+                                        )
+                                    }
+                                }
                             }
                         }
                         repeat(5 - rowEps.size) {
@@ -832,6 +899,20 @@ fun WatchScreen(
                 modifier = Modifier.testTag("audio_unavailable_dialog"),
             )
         }
+
+        if (showSubtitleSheet) {
+            SubtitleSettingsSheet(
+                sizeScale = playerPrefs.subtitleSizeScale,
+                style = playerPrefs.subtitleStyle,
+                raisedPosition = playerPrefs.subtitleBottomOffset,
+                autoSkipIntroOutro = playerPrefs.autoSkipIntroOutro,
+                onSelectSizeScale = viewModel::setSubtitleSizeScale,
+                onSelectStyle = viewModel::setSubtitleStyle,
+                onToggleRaisedPosition = viewModel::setSubtitleBottomOffset,
+                onToggleAutoSkip = viewModel::setAutoSkipIntroOutro,
+                onDismiss = { showSubtitleSheet = false },
+            )
+        }
     }
 }
 
@@ -849,13 +930,24 @@ private fun ExoStreamPlayer(
     hasNextEpisode: Boolean,
     nextEpisodeNumber: Int,
     autoNextEnabled: Boolean,
+    autoSkipIntroOutro: Boolean,
+    subtitleSizeScale: Float,
+    subtitleStyle: SubtitleStyle,
+    subtitleBottomOffset: Boolean,
     isInPip: Boolean,
     onPlayNextEpisode: () -> Unit,
-    onPositionChanged: (Long) -> Unit,
+    onPositionChanged: (Long, Long) -> Unit,
+    onResetEpisodePosition: () -> Unit,
     onPlaybackFailure: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
+    val activity = context as? android.app.Activity
+    val haptics = LocalHapticFeedback.current
+    val audioManager = remember(context) {
+        context.getSystemService(Context.AUDIO_SERVICE) as? AudioManager
+    }
+
     val player = remember(url) {
         val httpDataSourceFactory = DefaultHttpDataSource.Factory()
             .setUserAgent(SORAIX_MOBILE_USER_AGENT)
@@ -890,7 +982,7 @@ private fun ExoStreamPlayer(
                     )
                 }
                 setMediaItem(builder.build())
-                if (resumePositionMs > 2000L) {
+                if (resumePositionMs > 10_000L) {
                     seekTo(resumePositionMs)
                 }
                 prepare()
@@ -898,10 +990,94 @@ private fun ExoStreamPlayer(
             }
     }
 
+    var playerViewRef by remember(url) { mutableStateOf<PlayerView?>(null) }
+    var containerSize by remember { mutableStateOf(IntSize.Zero) }
     var currentPosSec by remember(url) { mutableIntStateOf(0) }
+    var durationSec by remember(url) { mutableIntStateOf(0) }
     var endedCountdown by remember(url) { mutableIntStateOf(-1) }
     var lastSavedAtMs by remember(url) { mutableLongStateOf(0L) }
     var hasBecomeReady by remember(url) { mutableStateOf(false) }
+
+    // Resume toast pill
+    var showResumeToast by remember(url) { mutableStateOf(resumePositionMs > 10_000L) }
+    LaunchedEffect(url, showResumeToast) {
+        if (showResumeToast) {
+            delay(6500L)
+            showResumeToast = false
+        }
+    }
+
+    // Gesture HUD & Double-tap seek feedback
+    var gestureHud by remember(url) { mutableStateOf<GestureHudState?>(null) }
+    var doubleTapForwardVisible by remember(url) { mutableStateOf(false) }
+    var doubleTapBackVisible by remember(url) { mutableStateOf(false) }
+    var gestureBrightness by remember { mutableFloatStateOf(0.5f) }
+
+    LaunchedEffect(doubleTapForwardVisible) {
+        if (doubleTapForwardVisible) {
+            delay(620L)
+            doubleTapForwardVisible = false
+        }
+    }
+    LaunchedEffect(doubleTapBackVisible) {
+        if (doubleTapBackVisible) {
+            delay(620L)
+            doubleTapBackVisible = false
+        }
+    }
+
+    // Auto-skip intro & outro countdown state
+    var introSkipCancelled by remember(url) { mutableStateOf(false) }
+    var outroSkipCancelled by remember(url) { mutableStateOf(false) }
+    var introCountdownMs by remember(url) { mutableIntStateOf(5000) }
+    var outroCountdownMs by remember(url) { mutableIntStateOf(5000) }
+
+    val effectiveIntroStart = introStartSec ?: 0
+    val effectiveIntroEnd = introEndSec ?: if (durationSec >= 240) 90 else -1
+    val inIntroWindow = !isInPip &&
+        effectiveIntroEnd > effectiveIntroStart &&
+        currentPosSec in effectiveIntroStart until effectiveIntroEnd
+
+    val outroStartSec = if (durationSec >= 240) durationSec - 90 else -1
+    val inOutroWindow = !isInPip &&
+        !inIntroWindow &&
+        endedCountdown < 0 &&
+        outroStartSec > 0 &&
+        currentPosSec in outroStartSec until (durationSec - 2)
+
+    LaunchedEffect(inIntroWindow, autoSkipIntroOutro, introSkipCancelled) {
+        if (inIntroWindow && autoSkipIntroOutro && !introSkipCancelled) {
+            introCountdownMs = 5000
+            while (introCountdownMs > 0) {
+                delay(100L)
+                introCountdownMs -= 100
+            }
+            if (inIntroWindow && !introSkipCancelled) {
+                player.seekTo(effectiveIntroEnd * 1000L)
+            }
+        } else {
+            introCountdownMs = 5000
+        }
+    }
+
+    LaunchedEffect(inOutroWindow, autoSkipIntroOutro, outroSkipCancelled, hasNextEpisode) {
+        if (inOutroWindow && autoSkipIntroOutro && !outroSkipCancelled) {
+            outroCountdownMs = 5000
+            while (outroCountdownMs > 0) {
+                delay(100L)
+                outroCountdownMs -= 100
+            }
+            if (inOutroWindow && !outroSkipCancelled) {
+                if (hasNextEpisode && autoNextEnabled) {
+                    onPlayNextEpisode()
+                } else if (durationSec > 0) {
+                    player.seekTo((durationSec - 1) * 1000L)
+                }
+            }
+        } else {
+            outroCountdownMs = 5000
+        }
+    }
 
     LaunchedEffect(player, playbackSpeed) {
         player.setPlaybackSpeed(playbackSpeed)
@@ -918,12 +1094,17 @@ private fun ExoStreamPlayer(
     LaunchedEffect(player) {
         while (true) {
             currentPosSec = (player.currentPosition / 1000L).toInt()
+            val rawDur = player.duration
+            if (rawDur > 0L && rawDur != androidx.media3.common.C.TIME_UNSET) {
+                durationSec = (rawDur / 1000L).toInt()
+            }
             val now = System.currentTimeMillis()
             if (player.isPlaying && now - lastSavedAtMs > 5000L) {
                 lastSavedAtMs = now
-                onPositionChanged(player.currentPosition)
+                val safeDur = if (rawDur > 0L && rawDur != androidx.media3.common.C.TIME_UNSET) rawDur else 0L
+                onPositionChanged(player.currentPosition, safeDur)
             }
-            delay(500L)
+            delay(400L)
         }
     }
 
@@ -945,7 +1126,13 @@ private fun ExoStreamPlayer(
         player.addListener(listener)
         onDispose {
             player.removeListener(listener)
-            onPositionChanged(player.currentPosition)
+            val safeDur = player.duration.takeIf { it > 0L && it != androidx.media3.common.C.TIME_UNSET } ?: 0L
+            onPositionChanged(player.currentPosition, safeDur)
+            activity?.window?.let { w ->
+                val attrs = w.attributes
+                attrs.screenBrightness = WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE
+                w.attributes = attrs
+            }
             player.release()
         }
     }
@@ -960,13 +1147,10 @@ private fun ExoStreamPlayer(
         }
     }
 
-    val canSkipIntro = !isInPip &&
-        introStartSec != null &&
-        introEndSec != null &&
-        introEndSec > introStartSec &&
-        currentPosSec in introStartSec..introEndSec
-
-    Box(modifier = modifier) {
+    Box(
+        modifier = modifier
+            .onSizeChanged { containerSize = it },
+    ) {
         AndroidView(
             factory = { ctx ->
                 PlayerView(ctx).apply {
@@ -975,53 +1159,255 @@ private fun ExoStreamPlayer(
                         ViewGroup.LayoutParams.MATCH_PARENT,
                         ViewGroup.LayoutParams.MATCH_PARENT,
                     )
+                    playerViewRef = this
                 }
             },
             update = { view ->
+                playerViewRef = view
                 view.player = player
                 view.useController = !isInPip
+                view.subtitleView?.let { subView ->
+                    val fg = when (subtitleStyle) {
+                        SubtitleStyle.AMBER -> AndroidColor.parseColor("#FFFFD86B")
+                        SubtitleStyle.HIGH_CONTRAST -> AndroidColor.YELLOW
+                        else -> AndroidColor.WHITE
+                    }
+                    val bg = when (subtitleStyle) {
+                        SubtitleStyle.BOXED -> AndroidColor.parseColor("#CC050608")
+                        SubtitleStyle.HIGH_CONTRAST -> AndroidColor.parseColor("#EE000000")
+                        else -> AndroidColor.TRANSPARENT
+                    }
+                    val edgeType = when (subtitleStyle) {
+                        SubtitleStyle.CLASSIC, SubtitleStyle.AMBER -> CaptionStyleCompat.EDGE_TYPE_DROP_SHADOW
+                        else -> CaptionStyleCompat.EDGE_TYPE_NONE
+                    }
+                    subView.setApplyEmbeddedStyles(false)
+                    subView.setApplyEmbeddedFontSizes(false)
+                    subView.setStyle(
+                        CaptionStyleCompat(
+                            fg,
+                            bg,
+                            AndroidColor.TRANSPARENT,
+                            edgeType,
+                            AndroidColor.BLACK,
+                            null,
+                        ),
+                    )
+                    subView.setFractionalTextSize(SubtitleView.DEFAULT_TEXT_SIZE_FRACTION * subtitleSizeScale)
+                    subView.setBottomPaddingFraction(if (subtitleBottomOffset) 0.17f else 0.08f)
+                }
             },
             modifier = Modifier.fillMaxSize(),
         )
 
-        if (canSkipIntro && introEndSec != null) {
+        // Transparent gesture overlay (excludes bottom control bar strip when controller is visible)
+        if (!isInPip) {
             Box(
                 modifier = Modifier
-                    .align(Alignment.BottomEnd)
-                    .padding(end = 14.dp, bottom = 56.dp)
-                    .shadow(12.dp, RoundedCornerShape(999.dp))
-                    .clip(RoundedCornerShape(999.dp))
-                    .background(
-                        Brush.verticalGradient(
-                            listOf(Color(0xD6222533), Color(0xE80A0C12)),
-                        ),
-                    )
-                    .liquidGlassRim(
-                        cornerRadius = 999.dp,
-                        rimHighlightColor = Color.White,
-                        highlighted = true,
-                        accent = MaterialTheme.colorScheme.primary,
-                    )
-                    .clickable { player.seekTo(introEndSec * 1000L) },
-            ) {
-                Row(
-                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                ) {
-                    Icon(
-                        Icons.Rounded.FastForward,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.size(16.dp),
-                    )
-                    Text(
-                        text = "Skip Intro",
-                        style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
-                        color = Color.White,
-                    )
-                }
+                    .fillMaxSize()
+                    .padding(bottom = 52.dp)
+                    .pointerInput(url, player, containerSize) {
+                        detectTapGestures(
+                            onTap = {
+                                val pv = playerViewRef ?: return@detectTapGestures
+                                if (pv.isControllerFullyVisible) pv.hideController() else pv.showController()
+                            },
+                            onDoubleTap = { offset ->
+                                val width = containerSize.width.coerceAtLeast(1)
+                                when {
+                                    offset.x < width * 0.36f -> {
+                                        val target = (player.currentPosition - 10_000L).coerceAtLeast(0L)
+                                        player.seekTo(target)
+                                        haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                        doubleTapBackVisible = true
+                                    }
+                                    offset.x > width * 0.64f -> {
+                                        val maxDur = player.duration.takeIf { it > 0L && it != androidx.media3.common.C.TIME_UNSET }
+                                            ?: Long.MAX_VALUE
+                                        val target = (player.currentPosition + 10_000L).coerceAtMost(maxDur)
+                                        player.seekTo(target)
+                                        haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                        doubleTapForwardVisible = true
+                                    }
+                                    else -> {
+                                        if (player.isPlaying) player.pause() else player.play()
+                                        haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                    }
+                                }
+                            },
+                        )
+                    }
+                    .pointerInput(url, player, containerSize) {
+                        awaitEachGesture {
+                            val down = awaitFirstDown(requireUnconsumed = false)
+                            val w = containerSize.width.coerceAtLeast(1)
+                            val h = containerSize.height.coerceAtLeast(1)
+                            val isLeftHalf = down.position.x < w / 2f
+                            var gestureMode: GestureHudType? = null
+                            var totalDx = 0f
+                            var totalDy = 0f
+                            var startBrightness = activity?.window?.attributes?.screenBrightness
+                                ?.takeIf { it in 0.05f..1.0f } ?: gestureBrightness
+                            val maxVol = audioManager?.getStreamMaxVolume(AudioManager.STREAM_MUSIC)?.coerceAtLeast(1) ?: 15
+                            var startVolFraction = (audioManager?.getStreamVolume(AudioManager.STREAM_MUSIC) ?: 0).toFloat() / maxVol
+                            val startPosMs = player.currentPosition
+                            val maxDurMs = player.duration.takeIf { it > 0L && it != androidx.media3.common.C.TIME_UNSET } ?: 0L
+                            var pendingSeekMs = startPosMs
+
+                            do {
+                                val event = awaitPointerEvent()
+                                val change = event.changes.firstOrNull { it.id == down.id } ?: break
+                                if (!change.pressed) break
+                                val delta = change.positionChange()
+                                totalDx += delta.x
+                                totalDy += delta.y
+
+                                if (gestureMode == null) {
+                                    if (abs(totalDx) > 22f && abs(totalDx) > abs(totalDy) * 1.25f) {
+                                        if (maxDurMs > 0L) gestureMode = GestureHudType.SEEK
+                                    } else if (abs(totalDy) > 22f && abs(totalDy) > abs(totalDx) * 1.25f) {
+                                        gestureMode = if (isLeftHalf) GestureHudType.BRIGHTNESS else GestureHudType.VOLUME
+                                    }
+                                }
+
+                                when (gestureMode) {
+                                    GestureHudType.BRIGHTNESS -> {
+                                        change.consume()
+                                        val nextB = (startBrightness - (totalDy / (h * 0.85f))).coerceIn(0.05f, 1.0f)
+                                        gestureBrightness = nextB
+                                        activity?.window?.let { win ->
+                                            val attrs = win.attributes
+                                            attrs.screenBrightness = nextB
+                                            win.attributes = attrs
+                                        }
+                                        gestureHud = GestureHudState(
+                                            type = GestureHudType.BRIGHTNESS,
+                                            fraction = nextB,
+                                        )
+                                    }
+                                    GestureHudType.VOLUME -> {
+                                        change.consume()
+                                        val nextV = (startVolFraction - (totalDy / (h * 0.85f))).coerceIn(0f, 1f)
+                                        audioManager?.setStreamVolume(
+                                            AudioManager.STREAM_MUSIC,
+                                            (nextV * maxVol).toInt().coerceIn(0, maxVol),
+                                            0,
+                                        )
+                                        gestureHud = GestureHudState(
+                                            type = GestureHudType.VOLUME,
+                                            fraction = nextV,
+                                        )
+                                    }
+                                    GestureHudType.SEEK -> {
+                                        change.consume()
+                                        val seekSpanMs = maxDurMs.coerceAtMost(180_000L)
+                                        val seekDelta = ((totalDx / w) * seekSpanMs).toLong()
+                                        pendingSeekMs = (startPosMs + seekDelta).coerceIn(0L, maxDurMs)
+                                        gestureHud = GestureHudState(
+                                            type = GestureHudType.SEEK,
+                                            seekTargetMs = pendingSeekMs,
+                                            seekDeltaMs = pendingSeekMs - startPosMs,
+                                        )
+                                    }
+                                    null -> Unit
+                                }
+                            } while (event.changes.any { it.pressed })
+
+                            if (gestureMode == GestureHudType.SEEK) {
+                                player.seekTo(pendingSeekMs)
+                            }
+                            if (gestureMode != null) {
+                                gestureHud = null
+                            }
+                        }
+                    },
+            )
+        }
+
+        // Double-tap seek ripples
+        DoubleTapSeekRipple(
+            isForward = false,
+            visible = doubleTapBackVisible,
+            seconds = 10,
+            modifier = Modifier
+                .align(Alignment.CenterStart)
+                .padding(start = 36.dp),
+        )
+        DoubleTapSeekRipple(
+            isForward = true,
+            visible = doubleTapForwardVisible,
+            seconds = 10,
+            modifier = Modifier
+                .align(Alignment.CenterEnd)
+                .padding(end = 36.dp),
+        )
+
+        // Centered Gesture HUD pill
+        GestureHudPill(
+            state = gestureHud,
+            modifier = Modifier.align(Alignment.Center),
+        )
+
+        // Resumed timestamp toast
+        ResumedToastPill(
+            visible = showResumeToast && !isInPip && gestureHud == null,
+            positionMs = resumePositionMs,
+            onStartOver = {
+                showResumeToast = false
+                player.seekTo(0L)
+                onResetEpisodePosition()
+            },
+            onDismiss = { showResumeToast = false },
+            modifier = Modifier
+                .align(Alignment.TopStart)
+                .padding(start = 12.dp, top = 12.dp),
+        )
+
+        // Skip Intro / Outro pill with optional 5s cancelable countdown
+        if (inIntroWindow) {
+            val activeCountdown = if (autoSkipIntroOutro && !introSkipCancelled) {
+                ((introCountdownMs + 999) / 1000).coerceAtLeast(1)
+            } else {
+                null
             }
+            SkipSegmentPill(
+                label = "Skip Intro",
+                countdownSec = activeCountdown,
+                countdownFraction = introCountdownMs / 5000f,
+                onSkipNow = {
+                    introSkipCancelled = true
+                    player.seekTo(effectiveIntroEnd * 1000L)
+                    haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                },
+                onCancelAutoSkip = { introSkipCancelled = true },
+                modifier = Modifier
+                    .align(Alignment.BottomEnd)
+                    .padding(end = 14.dp, bottom = 58.dp),
+            )
+        } else if (inOutroWindow) {
+            val activeCountdown = if (autoSkipIntroOutro && !outroSkipCancelled) {
+                ((outroCountdownMs + 999) / 1000).coerceAtLeast(1)
+            } else {
+                null
+            }
+            SkipSegmentPill(
+                label = if (hasNextEpisode) "Skip Outro" else "Skip Credits",
+                countdownSec = activeCountdown,
+                countdownFraction = outroCountdownMs / 5000f,
+                onSkipNow = {
+                    outroSkipCancelled = true
+                    haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                    if (hasNextEpisode && autoNextEnabled) {
+                        onPlayNextEpisode()
+                    } else if (durationSec > 0) {
+                        player.seekTo((durationSec - 1) * 1000L)
+                    }
+                },
+                onCancelAutoSkip = { outroSkipCancelled = true },
+                modifier = Modifier
+                    .align(Alignment.BottomEnd)
+                    .padding(end = 14.dp, bottom = 58.dp),
+            )
         }
 
         if (!isInPip && endedCountdown >= 0) {
