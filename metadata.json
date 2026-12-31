@@ -1,0 +1,6 @@
+{
+  "name": "SoraiX",
+  "description": "Discover Beyond Reality — native anime, manga, manhwa, and airing schedule discovery app with local library tracking.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

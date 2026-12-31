@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="soraix_obsidian">#FF07070A</color>
+    <color name="soraix_splash_bg">#FF050507</color>
+    <color name="soraix_midnight">#FF13131B</color>
+    <color name="soraix_electric_blue">#FF9EBCFF</color>
+    <color name="soraix_violet">#FFB69AF5</color>
+    <color name="black">#FF000000</color>
+    <color name="white">#FFFFFFFF</color>
+</resources>
