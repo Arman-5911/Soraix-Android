@@ -1,177 +1,303 @@
-# SoraiX — Discover Beyond Reality 🌌
+# 🌌 SoraiX — Discover Beyond Reality
 
-<p align="center">
-  <strong>Your Ultimate Anime Discovery Experience.</strong>
-</p>
+<div align="center">
 
-<p align="center">
-  Discover anime, explore manga and manhwa, track your collection, and stay updated with the latest releases — all in one place.
-</p>
+<img src="https://readme-typing-svg.demolab.com?font=Orbitron&weight=700&size=27&duration=3000&pause=1000&color=4DA6FF&center=true&vCenter=true&width=650&lines=Welcome+to+SoraiX;Explore+Anime+Beyond+Limits;Discover+Manga+%26+Manhwa;Your+Anime+Universe+Starts+Here" alt="SoraiX Animated Heading" />
 
-<p align="center">
-  <a href="https://soraix.vercel.app">Website</a> •
-  <a href="https://github.com/Arman-5911/Soraix-Android">Android Repository</a>
-</p>
+<br/>
+
+**A Universe of Anime. One Beautiful Experience.**
+
+Discover anime, explore manga and manhwa, follow airing schedules, and build your personal entertainment library.
+
+<br/>
+
+[![Website](https://img.shields.io/badge/Website-SoraiX-111827?style=for-the-badge&logo=googlechrome&logoColor=white)](https://soraix.vercel.app)
+[![Android](https://img.shields.io/badge/Android-Native_App-3DDC84?style=for-the-badge&logo=android&logoColor=white)](https://github.com/Arman-5911/Soraix-Android)
+[![GitHub](https://img.shields.io/badge/GitHub-Repository-181717?style=for-the-badge&logo=github)](https://github.com/Arman-5911/Soraix-Android)
+
+<br/>
+
+<img src="https://img.shields.io/badge/Platform-Android-3DDC84?style=flat-square&logo=android" />
+<img src="https://img.shields.io/badge/Language-Kotlin-7F52FF?style=flat-square&logo=kotlin" />
+<img src="https://img.shields.io/badge/UI-Jetpack%20Compose-4285F4?style=flat-square" />
+<img src="https://img.shields.io/badge/AI-Gemini-8E75FF?style=flat-square&logo=googlegemini" />
+
+</div>
 
 ---
 
-## ✨ About SoraiX
+## ✦ What is SoraiX?
 
-**SoraiX** is a modern anime discovery and entertainment platform designed to bring the anime experience into one unified ecosystem.
+**SoraiX** is an anime discovery and entertainment ecosystem built to bring anime lovers closer to the worlds they enjoy.
 
-The Android application aims to provide a native mobile experience for discovering anime, exploring manga and manhwa, following airing schedules, and managing a personal entertainment library.
+The Android application focuses on delivering a dedicated mobile experience with modern native Android development, a refined visual identity, and an evolving collection of entertainment discovery features.
 
-Built with a focus on modern Android development, smooth interactions, thoughtful UI/UX, and a consistent visual identity.
+From exploring anime to discovering manga and manhwa, SoraiX aims to make everything feel connected, intuitive, and effortless.
 
-## 🚀 Core Features
+> Discover Beyond Reality.
 
-- **Anime Discovery** — Explore and discover anime content.
-- **Manga & Manhwa** — Discover manga and manhwa titles.
-- **Airing Schedule** — Keep track of ongoing and upcoming anime releases.
-- **Personal Library** — Organize and track your saved content.
-- **Modern UI/UX** — A mobile-first interface with a polished visual experience.
-- **Native Android Experience** — Built for Android rather than simply wrapping the website.
+---
 
-*Feature availability may evolve as development progresses.*
+## ✨ Explore the Universe
 
-## 🛠️ Technology Stack
+<table>
+<tr>
+<td width="50%">
+
+### 🎬 Anime Discovery
+
+Explore anime titles and discover your next favourite series.
+
+</td>
+<td width="50%">
+
+### 📚 Manga & Manhwa
+
+Discover stories, explore titles, and expand your reading universe.
+
+</td>
+</tr>
+<tr>
+<td width="50%">
+
+### 📅 Airing Schedule
+
+Keep track of ongoing and upcoming anime releases.
+
+</td>
+<td width="50%">
+
+### ❤️ Personal Library
+
+Keep your entertainment collection organized and accessible.
+
+</td>
+</tr>
+</table>
+
+---
+
+## 🎨 Experience & Design
+
+SoraiX is designed around a modern mobile-first philosophy.
+
+- Premium dark visual identity.
+- Refined typography and visual hierarchy.
+- Smooth navigation and screen transitions.
+- Carefully balanced spacing and layouts.
+- Consistent application branding.
+- Native Android interaction patterns.
+
+The goal is simple: a beautiful interface that feels natural, responsive, and comfortable to use.
+
+---
+
+## ⚙️ Technology & Engineering
+
+The repository's Android build configuration includes the following development technologies and integrations.
 
 | Technology | Purpose |
 |---|---|
-| Kotlin | Primary programming language |
-| Jetpack Compose | Native UI development |
-| Material 3 | UI components and design system |
-| Android Jetpack | Android architecture components |
-| Navigation Compose | App navigation |
-| Kotlin Coroutines | Asynchronous operations |
-| Retrofit & OkHttp | Network communication |
-| Room Database | Local data persistence |
-| DataStore | Preferences and settings |
-| Coil | Image loading |
-| Media3 | Media playback support |
+| Kotlin | Android development |
+| Jetpack Compose | Declarative UI |
+| Android Gradle Plugin | Android build system |
 | Gradle Kotlin DSL | Build configuration |
+| Kotlin Compose Plugin | Compose compiler integration |
+| KSP | Kotlin symbol processing |
+| Google Services Plugin | Google service integration |
+| Secrets Gradle Plugin | Secrets configuration |
+| Gemini capability | Server-side AI integration declaration |
 
-## 📂 Project Structure
+---
+
+## 🏗️ Repository Structure
 
 ```text
 Soraix-Android/
 │
 ├── app/
-│   ├── src/
-│   │   ├── main/
-│   │   │   ├── java/
-│   │   │   ├── res/
-│   │   │   └── AndroidManifest.xml
-│   │   │
-│   │   ├── test/
-│   │   └── androidTest/
-│   │
-│   └── build.gradle.kts
+│   └── Android application module
 │
 ├── gradle/
-│   └── libs.versions.toml
+│   └── Gradle wrapper and configuration
 │
-├── build.gradle.kts
-├── settings.gradle.kts
-├── gradle.properties
-├── gradlew
+├── public/
+│   └── assets/
+│       └── aistudio/
+│
 ├── .env.example
 ├── .gitignore
+├── build.gradle.kts
+├── gradle.properties
+├── gradlew
+├── metadata.json
+├── settings.gradle.kts
+│
 └── README.md
 ```
 
-## ⚙️ Getting Started
+---
 
-### Prerequisites
+## 🚀 Getting Started
+
+### Requirements
 
 - Android Studio
-- JDK 11 or compatible configured Gradle toolchain
+- Compatible JDK
 - Android SDK
 - Git
 
-### 1. Clone the Repository
+### Clone the project
 
 ```bash
 git clone https://github.com/Arman-5911/Soraix-Android.git
 ```
 
-### 2. Open the Project
+### Open in Android Studio
 
-Open the cloned project in Android Studio and allow Gradle to synchronize.
+Open the cloned project directory and allow Gradle synchronization to complete.
 
-### 3. Configure Environment Variables
+### Configure the project
 
-If your local build requires environment variables, create a `.env` file using `.env.example` as a reference.
+Review `.env.example` and configure any required local environment variables or credentials.
 
-Never commit API keys, private credentials, or signing secrets.
+Never commit private API keys, signing credentials, or sensitive configuration.
 
-### 4. Build the Application
+### Build the APK
 
-On Windows:
+**Windows:**
 
 ```bash
 gradlew.bat assembleDebug
 ```
 
-On macOS/Linux:
+**Linux / macOS:**
 
 ```bash
 ./gradlew assembleDebug
 ```
 
-### 5. Run the App
+If the build succeeds, the APK is typically generated at:
 
-Connect an Android device or start an emulator, then run the application through Android Studio.
-
-## 🌐 SoraiX Ecosystem
-
-SoraiX is being developed as a multi-platform experience.
-
-| Platform | Project |
-|---|---|
-| Web | [Soraix Website](https://soraix.vercel.app) |
-| Android | [Soraix-Android](https://github.com/Arman-5911/Soraix-Android) |
-
-Both platforms share the same overall vision while providing experiences optimized for their respective environments.
-
-## 🔐 Security
-
-- Keep API keys and credentials out of source control.
-- Use environment-based configuration for sensitive values.
-- Never expose private backend credentials in the client application.
-- Protect release signing credentials.
-
-## 🗺️ Roadmap
-
-- [ ] Refine native Android UI/UX.
-- [ ] Improve application startup performance.
-- [ ] Optimize scrolling and screen transitions.
-- [ ] Improve image loading and caching.
-- [ ] Enhance anime and manga discovery.
-- [ ] Improve personal library management.
-- [ ] Strengthen error handling and network reliability.
-- [ ] Prepare production-ready release builds.
-- [ ] Publish the application through Google Play.
-
-## 🤝 Contributing
-
-Contributions, ideas, and suggestions are welcome.
-
-1. Fork the repository.
-2. Create a feature branch.
-3. Commit your changes.
-4. Open a Pull Request.
-
-## 📜 License
-
-A license has not yet been specified. All rights remain with their respective owners until a license is added.
+```text
+app/build/outputs/apk/debug/app-debug.apk
+```
 
 ---
 
-<p align="center">
-  <strong>SoraiX</strong>
-  <br/>
-  Discover Beyond Reality.
-  <br/><br/>
-  Made with ❤️ by <a href="https://github.com/Arman-5911">Arman</a>
-</p>
+## 📱 Screenshots
+
+<div align="center">
+
+**A closer look at the SoraiX Android experience.**
+
+</div>
+
+<!-- Add actual application screenshots here when available. -->
+
+| Home | Discover |
+|---|---|
+| Add Home Screen Screenshot | Add Discover Screen Screenshot |
+
+| Details | Library |
+|---|---|
+| Add Anime Details Screenshot | Add Library Screenshot |
+
+---
+
+## 📥 Download
+
+Get SoraiX Android from its official GitHub repository.
+
+<div align="center">
+
+[![Download](https://img.shields.io/badge/Download-Android%20APK-3DDC84?style=for-the-badge&logo=android&logoColor=white)](https://github.com/Arman-5911/Soraix-Android/releases)
+
+**Latest builds and releases**
+
+</div>
+
+*An installable APK will be available here when a GitHub Release is published.*
+
+---
+
+## 🗺️ Development Roadmap
+
+- [ ] Refine the native Android experience.
+- [ ] Improve startup performance.
+- [ ] Optimize scrolling and UI responsiveness.
+- [ ] Improve image loading and caching.
+- [ ] Enhance anime discovery.
+- [ ] Improve manga and manhwa exploration.
+- [ ] Enhance personal library functionality.
+- [ ] Improve error handling and network reliability.
+- [ ] Add production-ready release builds.
+- [ ] Prepare for Google Play distribution.
+
+---
+
+## 🌐 The SoraiX Ecosystem
+
+SoraiX is being developed as a multi-platform experience.
+
+<div align="center">
+
+| Platform | Access |
+|---|---|
+| 🌐 Web Application | [Visit SoraiX](https://soraix.vercel.app) |
+| 📱 Android Application | [Android Repository](https://github.com/Arman-5911/Soraix-Android) |
+
+</div>
+
+Each platform has its own optimized experience while sharing the same SoraiX identity.
+
+---
+
+## 🔐 Security & Privacy
+
+- Sensitive credentials should never be committed to GitHub.
+- Private AI credentials must remain server-side.
+- Environment variables should be configured securely.
+- Release signing keys must remain private.
+- Network requests should use secure connections.
+
+---
+
+## 🤝 Contributing
+
+Contributions, suggestions, and improvements are welcome.
+
+1. Fork the repository.
+2. Create a new feature branch.
+3. Make your changes.
+4. Commit your work.
+5. Submit a Pull Request.
+
+---
+
+## 📜 License
+
+No open-source license has been specified yet. All rights are reserved by the respective owner until a license is added.
+
+---
+
+<div align="center">
+
+<img src="https://readme-typing-svg.demolab.com?font=Orbitron&weight=600&size=20&duration=3500&pause=1200&color=4DA6FF&center=true&vCenter=true&width=450&lines=Thanks+for+exploring+SoraiX;Discover+Beyond+Reality" alt="SoraiX Footer Animation" />
+
+<br/>
+
+**SORAI X**
+
+*Beyond the ordinary. Into another universe.*
+
+<br/>
+
+Made with ❤️ by [Arman](https://github.com/Arman-5911)
+
+<br/>
+
+[Website](https://soraix.vercel.app) · [GitHub](https://github.com/Arman-5911/Soraix-Android)
+
+</div>
